@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>汤姆和杰瑞 - 打杰瑞游戏</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { overflow-x: hidden; touch-action: manipulation; }
+        body {
+            font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+            background: linear-gradient(135deg, #87CEEB 0%, #E0F4FF 50%, #B0E0E6 100%);
+            min-height: 100vh; min-height: 100dvh;
+            display: flex; flex-direction: column; align-items: center;
+            padding: 1rem;
+            cursor: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><rect x="18" y="2" width="12" height="28" rx="6" fill="%238B4513"/><ellipse cx="24" cy="36" rx="16" ry="12" fill="%23FF69B4"/><ellipse cx="24" cy="34" rx="12" ry="9" fill="%23FFB6C1"/><circle cx="20" cy="32" r="2.5" fill="white" opacity="0.6"/></svg>') 24 4, pointer;
+        }
+        h1 {
+            color: #2C5F8A; text-shadow: 2px 2px 4px rgba(255,255,255,0.8);
+            margin-bottom: 0.5rem; font-size: clamp(1.5rem, 5vw, 2.5rem); text-align: center;
+        }
+        .subtitle { color: #5D8AA8; font-size: clamp(0.7rem, 2vw, 0.9rem); margin-bottom: 0.8rem; text-align: center; }
+
+        /* ── 顶部信息栏 ── */
+        .game-info {
+            display: flex; gap: clamp(8px, 2vw, 20px); margin-bottom: 0.8rem;
+            background: rgba(255,255,255,0.7); padding: clamp(6px, 1.5vw, 12px) clamp(10px, 2.5vw, 24px);
+            border-radius: clamp(10px, 2vw, 15px); color: #2C5F8A;
+            font-size: clamp(0.8rem, 2.2vw, 1.1rem); backdrop-filter: blur(8px);
+            flex-wrap: wrap; justify-content: center; box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+        .game-info span { display: flex; align-items: center; gap: 4px; }
+        .timer { color: #E74C3C; font-weight: bold; font-variant-numeric: tabular-nums; }
+        .score { color: #27AE60; font-weight: bold; }
+        .level { color: #8E44AD; font-weight: bold; }
+        .combo-display { color: #E67E22; font-weight: bold; min-width: 60px; text-align: center; }
+        .combo-display.fire { animation: comboFire 0.4s ease; color: #FF4500; text-shadow: 0 0 8px rgba(255,69,0,0.6); }
+        @keyframes comboFire { 0%{transform:scale(1)} 50%{transform:scale(1.4)} 100%{transform:scale(1)} }
+
+        /* ── 关卡选择 ── */
+        .level-select {
+            display: none; flex-wrap: wrap; gap: clamp(8px, 2vw, 15px); justify-content: center;
+            max-width: 500px; margin: 1rem auto;
+        }
+        .level-select.show { display: flex; }
+        .level-btn {
+            width: clamp(55px, 12vw, 75px); height: clamp(55px, 12vw, 75px);
+            border: 3px solid #3498DB; border-radius: 15px; background: rgba(255,255,255,0.85);
+            color: #2C5F8A; font-size: clamp(1rem, 3vw, 1.4rem); font-weight: bold;
+            cursor: pointer; transition: all 0.2s; position: relative; display: flex;
+            flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+        }
+        .level-btn:hover { transform: translateY(-3px); box-shadow: 0 6px 18px rgba(52,152,219,0.3); }
+        .level-btn.locked { opacity: 0.4; cursor: not-allowed; border-color: #B0C4DE; }
+        .level-btn.locked:hover { transform: none; box-shadow: none; }
+        .level-btn .level-stars { font-size: 0.55rem; color: #FFD700; letter-spacing: 1px; }
+        .level-btn .level-num { font-size: clamp(1.1rem, 3.5vw, 1.6rem); }
+        .level-btn.current { border-color: #E74C3C; background: rgba(231,76,60,0.1); animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(231,76,60,0.3)} 50%{box-shadow:0 0 0 10px rgba(231,76,60,0)} }
+
+        /* ── 游戏区域 ── */
+        .game-container {
+            display: grid; gap: clamp(8px, 1.8vw, 18px);
+            padding: clamp(12px, 2.5vw, 25px);
+            background: linear-gradient(135deg, #90EE90 0%, #7CCD7C 50%, #6BBF6B 100%);
+            border-radius: clamp(15px, 3vw, 25px);
+            box-shadow: 0 10px 30px rgba(44,95,138,0.2), inset 0 2px 10px rgba(255,255,255,0.3);
+            max-width: 100%; justify-content: center;
+        }
+
+        /* ── 洞 ── */
+        .hole {
+            width: clamp(75px, 16vw, 120px); height: clamp(60px, 13vw, 100px);
+            background: radial-gradient(ellipse at center, #654321 0%, #4A3520 50%, #3D2817 100%);
+            border-radius: 50%; position: relative; overflow: hidden;
+            box-shadow: inset 0 8px 15px rgba(0,0,0,0.4), 0 4px 10px rgba(0,0,0,0.2);
+        }
+        .hole::before {
+            content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 30%;
+            background: linear-gradient(to top, #5D4037, #4A3520); border-radius: 50%;
+        }
+
+        /* ── 杰瑞基础 ── */
+        .jerry {
+            position: absolute; bottom: -60px; left: 50%; transform: translateX(-50%);
+            width: clamp(48px, 11vw, 70px); height: clamp(42px, 10vw, 60px);
+            transition: bottom 0.15s ease-out; cursor: inherit;
+        }
+        .jerry.up { bottom: clamp(5px, 1.5vw, 12px); }
+        .jerry.hit { animation: jerryHit 0.3s ease; }
+        @keyframes jerryHit { 0%{transform:translateX(-50%) scale(1)} 30%{transform:translateX(-50%) scale(0.7) rotate(-15deg)} 60%{transform:translateX(-50%) scale(1.1) rotate(5deg)} 100%{transform:translateX(-50%) scale(1) rotate(0)} }
+
+        /* 杰瑞身体 */
+        .jerry-body {
+            position: absolute; width: 60%; height: 45%;
+            background: radial-gradient(circle at 30% 30%, #D4A574, #C4956A, #A67B5B);
+            border-radius: 50% 50% 45% 45%; bottom: 0; left: 20%;
+        }
+        .jerry-belly {
+            position: absolute; width: 55%; height: 50%;
+            background: radial-gradient(circle, #F5DEB3, #E8D4A8);
+            border-radius: 50%; bottom: 5%; left: 22.5%;
+        }
+        /* 杰瑞头 */
+        .jerry-head {
+            position: absolute; width: 70%; height: 55%;
+            background: radial-gradient(circle at 40% 35%, #D4A574, #C4956A, #A67B5B);
+            border-radius: 50% 50% 45% 45%; top: 0; left: 15%;
+        }
+        /* 耳朵 */
+        .jerry-ear {
+            position: absolute; width: 35%; height: 40%;
+            background: radial-gradient(circle at 50% 50%, #D4A574, #B8896A);
+            border-radius: 50%; top: -15%;
+        }
+        .jerry-ear.left { left: 5%; }
+        .jerry-ear.right { right: 5%; }
+        .jerry-ear-inner {
+            position: absolute; width: 55%; height: 55%;
+            background: radial-gradient(circle, #FFB6C1, #FF9AAE);
+            border-radius: 50%; top: 22%; left: 22%;
+        }
+        /* 眼睛 */
+        .jerry-eye {
+            position: absolute; width: 22%; height: 26%;
+            background: white; border-radius: 50%; top: 30%; z-index: 2;
+        }
+        .jerry-eye.left { left: 18%; }
+        .jerry-eye.right { right: 18%; }
+        .jerry-pupil {
+            position: absolute; width: 50%; height: 50%;
+            background: #1a1a1a; border-radius: 50%; top: 30%; left: 25%;
+        }
+        .jerry-pupil-shine {
+            position: absolute; width: 30%; height: 30%;
+            background: white; border-radius: 50%; top: 15%; left: 15%;
+        }
+        /* 鼻子 */
+        .jerry-nose {
+            position: absolute; width: 16%; height: 12%;
+            background: #FF69B4; border-radius: 50%; top: 48%; left: 42%; z-index: 3;
+        }
+        /* 嘴巴 */
+        .jerry-mouth {
+            position: absolute; width: 30%; height: 15%;
+            border-bottom: 2px solid #8B6914; border-radius: 0 0 50% 50%;
+            top: 58%; left: 35%;
+        }
+        /* 胡须 */
+        .jerry-whisker {
+            position: absolute; width: 30%; height: 1px; background: #8B6914; top: 52%; z-index: 2;
+        }
+        .jerry-whisker.l1 { left: -10%; transform: rotate(-8deg); }
+        .jerry-whisker.l2 { left: -8%; top: 56%; transform: rotate(8deg); }
+        .jerry-whisker.r1 { right: -10%; transform: rotate(8deg); }
+        .jerry-whisker.r2 { right: -8%; top: 56%; transform: rotate(-8deg); }
+        /* 尾巴 */
+        .jerry-tail {
+            position: absolute; width: 30%; height: 40%;
+            border: 2px solid #A67B5B; border-left: none; border-radius: 0 60% 60% 0;
+            right: -15%; top: 35%; background: transparent;
+        }
+
+        /* ── 杰瑞装扮变体 ── */
+        /* 1. 蝴蝶结杰瑞 - 害羞表情 */
+        .style-1 .jerry-bow {
+            position: absolute; top: -8%; left: 50%; transform: translateX(-50%);
+            width: 40%; height: 20%; z-index: 5;
+        }
+        .style-1 .jerry-bow::before, .style-1 .jerry-bow::after {
+            content: ''; position: absolute; width: 45%; height: 100%;
+            background: #FF1493; border-radius: 50% 50% 50% 0; top: 0;
+        }
+        .style-1 .jerry-bow::before { left: 0; transform: rotate(-15deg); }
+        .style-1 .jerry-bow::after { right: 0; transform: rotate(15deg); }
+        .style-1 .jerry-bow-center {
+            position: absolute; width: 20%; height: 50%; background: #C71585;
+            border-radius: 30%; top: 25%; left: 40%; z-index: 6;
+        }
+        .style-1 .jerry-eye { height: 20%; }
+        .style-1 .jerry-mouth { border-bottom: 2px solid #FF69B4; width: 20%; left: 40%; }
+
+        /* 2. 厨师帽杰瑞 - 开心表情 */
+        .style-2 .jerry-chef-hat {
+            position: absolute; top: -30%; left: 15%; width: 70%; height: 45%; z-index: 4;
+        }
+        .style-2 .jerry-chef-hat-top {
+            position: absolute; width: 100%; height: 70%;
+            background: white; border-radius: 50% 50% 10% 10%; top: 0;
+            box-shadow: inset 0 -2px 4px rgba(0,0,0,0.05);
+        }
+        .style-2 .jerry-chef-hat-band {
+            position: absolute; width: 100%; height: 30%;
+            background: #F0F0F0; border-radius: 0 0 5px 5px; bottom: 0;
+            border-top: 1px solid #ddd;
+        }
+        .style-2 .jerry-mouth { height: 20%; border-bottom: none; background: #FF6B6B; border-radius: 0 0 50% 50%; }
+
+        /* 3. 眼镜杰瑞 - 严肃表情 */
+        .style-3 .jerry-glasses {
+            position: absolute; top: 25%; left: 5%; width: 90%; height: 35%; z-index: 5;
+        }
+        .style-3 .jerry-glasses-lens {
+            position: absolute; width: 38%; height: 100%; border: 2.5px solid #333;
+            border-radius: 50%; background: rgba(200,220,255,0.2);
+        }
+        .style-3 .jerry-glasses-lens.left { left: 5%; }
+        .style-3 .jerry-glasses-lens.right { right: 5%; }
+        .style-3 .jerry-glasses-bridge {
+            position: absolute; width: 20%; height: 3px; background: #333;
+            top: 45%; left: 40%; border-radius: 2px;
+        }
+        .style-3 .jerry-eye { width: 18%; height: 22%; }
+        .style-3 .jerry-mouth { width: 20%; height: 8%; border-bottom: 2px solid #8B6914; border-radius: 0; left: 40%; }
+
+        /* 4. 牛仔帽杰瑞 - 坏笑表情 */
+        .style-4 .jerry-cowboy-hat {
+            position: absolute; top: -25%; left: 5%; width: 90%; z-index: 4;
+        }
+        .style-4 .jerry-cowboy-brim {
+            position: absolute; width: 100%; height: 35%;
+            background: #8B6914; border-radius: 50%; bottom: 0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .style-4 .jerry-cowboy-crown {
+            position: absolute; width: 60%; height: 65%;
+            background: #A0522D; border-radius: 30% 30% 0 0; left: 20%; top: 0;
+            border-bottom: 3px solid #8B6914;
+        }
+        .style-4 .jerry-cowboy-band {
+            position: absolute; width: 60%; height: 15%;
+            background: #E74C3C; left: 20%; top: 50%;
+        }
+        .style-4 .jerry-mouth { width: 25%; height: 12%; border-bottom: none; border-top: 2px solid #8B6914; border-radius: 50% 50% 0 0; top: 62%; left: 30%; }
+
+        /* 5. 皇冠杰瑞 - 得意表情 */
+        .style-5 .jerry-crown {
+            position: absolute; top: -30%; left: 15%; width: 70%; height: 35%; z-index: 4;
+        }
+        .style-5 .jerry-crown-base {
+            position: absolute; width: 100%; height: 50%;
+            background: #FFD700; border-radius: 0 0 5px 5px; bottom: 0;
+        }
+        .style-5 .jerry-crown-point {
+            position: absolute; width: 0; height: 0;
+            border-left: 8px solid transparent; border-right: 8px solid transparent;
+            border-bottom: 15px solid #FFD700; bottom: 45%;
+        }
+        .style-5 .jerry-crown-point:nth-child(2) { left: 10%; }
+        .style-5 .jerry-crown-point:nth-child(3) { left: 35%; }
+        .style-5 .jerry-crown-point:nth-child(4) { left: 60%; }
+        .style-5 .jerry-crown-gem {
+            position: absolute; width: 8px; height: 8px;
+            background: #E74C3C; border-radius: 50%; top: 60%; left: 45%; z-index: 5;
+        }
+        .style-5 .jerry-eye { height: 22%; }
+        .style-5 .jerry-pupil { top: 20%; }
+        .style-5 .jerry-mouth { height: 18%; border-bottom: none; background: #FF6B6B; border-radius: 0 0 50% 50%; }
+
+        /* 6. 困倦杰瑞 - 打瞌睡表情 */
+        .style-6 .jerry-sleepy-eye { position: absolute; top: 35%; z-index: 2; }
+        .style-6 .jerry-sleepy-eye.left { left: 18%; }
+        .style-6 .jerry-sleepy-eye.right { right: 18%; }
+        .style-6 .jerry-sleepy-lid {
+            width: 18px; height: 3px; background: #1a1a1a; border-radius: 2px;
+        }
+        .style-6 .jerry-z {
+            position: absolute; top: -15%; right: -10%; font-size: 10px;
+            color: #8E44AD; font-weight: bold; animation: floatZ 1.5s ease-in-out infinite;
+        }
+        .style-6 .jerry-z2 { top: -25%; right: -20%; font-size: 8px; animation-delay: 0.5s; opacity: 0.7; }
+        @keyframes floatZ { 0%,100%{transform:translateY(0) rotate(0);opacity:1} 50%{transform:translateY(-8px) rotate(10deg);opacity:0.5} }
+        .style-6 .jerry-mouth { width: 15%; height: 10%; border: 2px solid #8B6914; border-radius: 50%; top: 62%; left: 42%; border-bottom: 2px solid #8B6914; }
+
+        /* 7. 领结杰瑞 - 自信表情 */
+        .style-7 .jerry-tie {
+            position: absolute; bottom: -5%; left: 50%; transform: translateX(-50%);
+            width: 30%; z-index: 5;
+        }
+        .style-7 .jerry-tie-top {
+            width: 0; height: 0; border-left: 8px solid transparent;
+            border-right: 8px solid transparent; border-bottom: 10px solid #E74C3C;
+            margin: 0 auto;
+        }
+        .style-7 .jerry-tie-knot {
+            width: 10px; height: 8px; background: #C0392B; border-radius: 3px; margin: 0 auto;
+        }
+        .style-7 .jerry-tie-bottom {
+            width: 0; height: 0; border-left: 6px solid transparent;
+            border-right: 6px solid transparent; border-top: 12px solid #E74C3C;
+            margin: 0 auto;
+        }
+        .style-7 .jerry-eye { height: 24%; }
+        .style-7 .jerry-mouth { height: 16%; border-bottom: none; background: #FF6B6B; border-radius: 0 0 50% 50%; }
+
+        /* 8. 睡帽杰瑞 - 打哈欠表情 */
+        .style-8 .jerry-nightcap {
+            position: absolute; top: -20%; left: 10%; width: 80%; height: 50%; z-index: 4;
+        }
+        .style-8 .jerry-nightcap-cap {
+            position: absolute; width: 100%; height: 80%;
+            background: #5DADE2; border-radius: 50% 50% 10% 50%; top: 0;
+            transform: rotate(-15deg);
+        }
+        .style-8 .jerry-nightcap-pom {
+            position: absolute; width: 20px; height: 20px;
+            background: white; border-radius: 50%; top: -5px; right: -5px;
+        }
+        .style-8 .jerry-nightcap-stripe {
+            position: absolute; width: 100%; height: 20%;
+            background: #3498DB; top: 40%; border-radius: 2px;
+        }
+        .style-8 .jerry-eye { height: 18%; }
+        .style-8 .jerry-mouth {
+            width: 25%; height: 18%; border: 2px solid #8B6914;
+            border-radius: 50%; top: 60%; left: 37%; background: #2C3E50;
+        }
+
+        /* ── 锤子击打特效 ── */
+        .hammer-strike {
+            position: fixed; pointer-events: none; z-index: 50;
+            animation: hammerSwing 0.25s ease-out forwards;
+        }
+        @keyframes hammerSwing {
+            0% { transform: scale(0.3) rotate(-45deg); opacity: 1; }
+            50% { transform: scale(1.2) rotate(10deg); opacity: 1; }
+            100% { transform: scale(0.8) rotate(0); opacity: 0; }
+        }
+
+        /* ── 分数弹出 ── */
+        .score-popup {
+            position: fixed; pointer-events: none; z-index: 60;
+            font-size: clamp(1.2rem, 3vw, 1.8rem); font-weight: bold;
+            color: #FFD700; text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            animation: scoreFloat 0.8s ease-out forwards;
+        }
+        @keyframes scoreFloat {
+            0% { transform: translateY(0) scale(0.5); opacity: 1; }
+            50% { transform: translateY(-30px) scale(1.2); opacity: 1; }
+            100% { transform: translateY(-60px) scale(1); opacity: 0; }
+        }
+
+        /* ── 连击文字 ── */
+        .combo-text {
+            position: fixed; pointer-events: none; z-index: 65;
+            font-size: clamp(1.5rem, 4vw, 2.5rem); font-weight: bold;
+            animation: comboTextAnim 1s ease-out forwards;
+        }
+        .combo-text.normal { color: #E67E22; text-shadow: 0 0 10px rgba(230,126,34,0.5); }
+        .combo-text.great { color: #E74C3C; text-shadow: 0 0 15px rgba(231,76,60,0.6); font-size: clamp(1.8rem, 5vw, 3rem); }
+        .combo-text.amazing { color: #9B59B6; text-shadow: 0 0 20px rgba(155,89,182,0.7); font-size: clamp(2rem, 5.5vw, 3.5rem); }
+        .combo-text.legendary {
+            background: linear-gradient(90deg, #FF0000, #FF7F00, #FFFF00, #00FF00, #0000FF, #4B0082, #9400D3);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text; font-size: clamp(2.2rem, 6vw, 4rem);
+            filter: drop-shadow(0 0 10px rgba(255,255,255,0.8));
+        }
+        @keyframes comboTextAnim {
+            0% { transform: translateY(0) scale(0.3) rotate(-10deg); opacity: 0; }
+            20% { transform: translateY(-10px) scale(1.3) rotate(5deg); opacity: 1; }
+            60% { transform: translateY(-40px) scale(1) rotate(-2deg); opacity: 1; }
+            100% { transform: translateY(-80px) scale(0.8) rotate(0); opacity: 0; }
+        }
+
+        /* ── 打击撒花粒子 ── */
+        .hit-particle {
+            position: fixed; pointer-events: none; z-index: 55;
+            border-radius: 50%; animation: particleFly 0.6s ease-out forwards;
+        }
+        .hit-particle.star { border-radius: 0; clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+        @keyframes particleFly {
+            0% { transform: translate(0,0) scale(1) rotate(0); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(0) rotate(var(--rot)); opacity: 0; }
+        }
+
+        /* ── 全屏撒花 ── */
+        .confetti {
+            position: fixed; pointer-events: none; z-index: 200;
+            animation: confettiFall var(--fall-dur) linear var(--fall-delay) forwards;
+        }
+        @keyframes confettiFall {
+            0% { transform: translateY(-10vh) rotate(0); opacity: 1; }
+            100% { transform: translateY(110vh) rotate(var(--rot)); opacity: 0.3; }
+        }
+
+        /* ── 屏幕震动 ── */
+        .shake { animation: screenShake 0.3s ease; }
+        @keyframes screenShake {
+            0%,100%{transform:translate(0)} 20%{transform:translate(-4px,2px)}
+            40%{transform:translate(4px,-2px)} 60%{transform:translate(-2px,4px)}
+            80%{transform:translate(2px,-4px)}
+        }
+
+        /* ── 闪白效果 ── */
+        .flash-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: white; pointer-events: none; z-index: 90;
+            animation: flashAnim 0.2s ease-out forwards;
+        }
+        @keyframes flashAnim { 0%{opacity:0.6} 100%{opacity:0} }
+
+        /* ── 按钮 ── */
+        .start-btn {
+            margin-top: clamp(10px, 2vw, 20px);
+            padding: clamp(12px, 2vw, 15px) clamp(25px, 4vw, 40px);
+            font-size: clamp(1rem, 2.5vw, 1.3rem);
+            background: linear-gradient(135deg, #3498DB, #2980B9);
+            color: white; border: none; border-radius: clamp(20px, 3vw, 30px);
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(52,152,219,0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .start-btn:hover, .start-btn:active { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(52,152,219,0.4); }
+
+        .instructions {
+            color: #2C5F8A; margin-top: clamp(8px, 1.5vw, 15px); text-align: center;
+            font-size: clamp(0.7rem, 1.8vw, 0.85rem); padding: 0 10px; max-width: 600px; line-height: 1.5;
+        }
+
+        /* ── 弹窗 ── */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(44,95,138,0.85); justify-content: center; align-items: center;
+            z-index: 100; padding: 20px; backdrop-filter: blur(4px);
+        }
+        .modal-content {
+            background: linear-gradient(135deg, #E8F4FD, #D0E8F5);
+            padding: clamp(20px, 4vw, 40px); border-radius: clamp(15px, 3vw, 25px);
+            text-align: center; color: #2C5F8A;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3); max-width: min(420px, 90vw);
+            animation: modalPop 0.3s ease-out;
+        }
+        @keyframes modalPop { 0%{transform:scale(0.8);opacity:0} 100%{transform:scale(1);opacity:1} }
+        .modal-content h2 { font-size: clamp(1.4rem, 4vw, 2rem); margin-bottom: clamp(8px, 2vw, 15px); }
+        .stars { font-size: clamp(2rem, 5vw, 3rem); margin: clamp(8px, 2vw, 15px) 0; }
+        .star { display: inline-block; color: #B0C4DE; transition: color 0.3s, transform 0.3s; margin: 0 2px; }
+        .star.active { color: #FFD700; text-shadow: 0 0 10px rgba(255,215,0,0.5); animation: starPop 0.3s ease-out; }
+        @keyframes starPop { 0%{transform:scale(0)} 50%{transform:scale(1.3)} 100%{transform:scale(1)} }
+        .modal-content p { font-size: clamp(0.85rem, 2.2vw, 1.05rem); margin: 6px 0; }
+        .stats-info { color: #5D8AA8; font-size: clamp(0.75rem, 2vw, 0.9rem); }
+        .modal-buttons {
+            margin-top: clamp(12px, 3vw, 25px); display: flex;
+            gap: clamp(8px, 2vw, 12px); justify-content: center; flex-wrap: wrap;
+        }
+        .modal-btn {
+            padding: clamp(8px, 1.5vw, 12px) clamp(15px, 3vw, 25px);
+            border: none; border-radius: clamp(15px, 2vw, 25px);
+            font-size: clamp(0.8rem, 2vw, 1rem); cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s; color: white;
+        }
+        .modal-btn:hover { transform: translateY(-2px); }
+        .btn-next { background: linear-gradient(135deg, #27AE60, #219A52); box-shadow: 0 4px 12px rgba(39,174,96,0.3); }
+        .btn-retry { background: linear-gradient(135deg, #E67E22, #D35400); box-shadow: 0 4px 12px rgba(230,126,34,0.3); }
+        .btn-home { background: linear-gradient(135deg, #3498DB, #2980B9); box-shadow: 0 4px 12px rgba(52,152,219,0.3); }
+
+        /* ── 倒计时动画 ── */
+        .timer-warning { animation: timerPulse 0.5s ease infinite; color: #FF0000 !important; }
+        @keyframes timerPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }
+
+        /* ── 超级连击彩虹边框 ── */
+        .rainbow-border {
+            animation: rainbowGlow 0.5s linear infinite;
+        }
+        @keyframes rainbowGlow {
+            0%{box-shadow:0 0 15px #FF0000,0 0 30px #FF0000} 14%{box-shadow:0 0 15px #FF7F00,0 0 30px #FF7F00}
+            28%{box-shadow:0 0 15px #FFFF00,0 0 30px #FFFF00} 42%{box-shadow:0 0 15px #00FF00,0 0 30px #00FF00}
+            57%{box-shadow:0 0 15px #0000FF,0 0 30px #0000FF} 71%{box-shadow:0 0 15px #4B0082,0 0 30px #4B0082}
+            85%{box-shadow:0 0 15px #9400D3,0 0 30px #9400D3} 100%{box-shadow:0 0 15px #FF0000,0 0 30px #FF0000}
+        }
+
+        /* ── 响应式 ── */
+        @media (max-width: 360px) {
+            body { padding: 0.5rem; }
+            .game-container { padding: 8px; gap: 6px; }
+        }
+        @media (min-width: 1024px) {
+            .hole { width: 120px; height: 100px; }
+            .jerry { width: 70px; height: 60px; }
+        }
+    </style>
+</head>
+<body>
+    <h1>🐱 汤姆和杰瑞 🐭</h1>
+    <p class="subtitle">汤姆的气球锤 vs 杰瑞的百变造型</p>
+
+    <div class="game-info" id="gameInfo" style="display:none;">
+        <span>⏱️ <span class="timer" id="timer">0:30</span></span>
+        <span>🎯 <span class="score" id="score">0</span></span>
+        <span>🔥 <span class="combo-display" id="comboDisplay">0连击</span></span>
+        <span>📊 第<span class="level" id="level">1</span>关</span>
+    </div>
+
+    <div class="level-select show" id="levelSelect"></div>
+    <div class="game-container" id="gameContainer" style="display:none;"></div>
+    <button class="start-btn" id="startBtn" style="display:none;">开始第 1 关</button>
+    <p class="instructions" id="instructions">选择关卡开始游戏！每局30秒，命中率≥80%获5颗星，至少4颗星才能进入下一关。</p>
+
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <h2 id="modalTitle">游戏结束</h2>
+            <div class="stars" id="stars"></div>
+            <p id="finalScore">得分: 0</p>
+            <p class="stats-info" id="statsInfo"></p>
+            <p id="resultMsg"></p>
+            <div class="modal-buttons" id="modalButtons"></div>
+        </div>
+    </div>
+
+    <script>
+    // ── DOM 引用 ──
+    const $ = id => document.getElementById(id);
+    const gameContainer = $('gameContainer');
+    const timerDisplay = $('timer');
+    const scoreDisplay = $('score');
+    const levelDisplay = $('level');
+    const comboDisplay = $('comboDisplay');
+    const startBtn = $('startBtn');
+    const levelSelect = $('levelSelect');
+    const gameInfo = $('gameInfo');
+    const instructions = $('instructions');
+    const modal = $('modal');
+    const modalTitle = $('modalTitle');
+    const starsContainer = $('stars');
+    const finalScoreDisplay = $('finalScore');
+    const resultMsg = $('resultMsg');
+    const modalButtons = $('modalButtons');
+    const statsInfo = $('statsInfo');
+
+    // ── 游戏状态 ──
+    let holes = [];
+    let score = 0;
+    let timeLeft = 30;
+    let gameInterval = null;
+    let moleInterval = null;
+    let isPlaying = false;
+    let currentLevel = 1;
+    let totalPopups = 0;
+    let totalHits = 0;
+    let combo = 0;
+    let maxCombo = 0;
+    let levelStars = {}; // { 1: 5, 2: 4, ... } 已通关的星级
+
+    // 从 localStorage 恢复进度
+    try {
+        const saved = localStorage.getItem('tomjerry_progress');
+        if (saved) levelStars = JSON.parse(saved);
+    } catch(e) {}
+
+    // ── 杰瑞装扮定义 ──
+    const jerryStyles = [
+        { id: 1, name: '🎀 蝴蝶结杰瑞', html: `
+            <div class="jerry-body"><div class="jerry-belly"></div></div>
+            <div class="jerry-head">
+                <div class="jerry-ear left"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-ear right"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-bow"><div class="jerry-bow-center"></div></div>
+                <div class="jerry-eye left"><div class="jerry-pupil"><div class="jerry-pupil-shine"></div></div></div>
+                <div class="jerry-eye right"><div class="jerry-pupil"><div class="jerry-pupil-shine"></div></div></div>
+                <div class="jerry-nose"></div>
+                <div class="jerry-mouth"></div>
+                <div class="jerry-whisker l1"></div><div class="jerry-whisker l2"></div>
+                <div class="jerry-whisker r1"></div><div class="jerry-whisker r2"></div>
+            </div>
+            <div class="jerry-tail"></div>
+        `},
+        { id: 2, name: '👨‍🍳 厨师杰瑞', html: `
+            <div class="jerry-body"><div class="jerry-belly"></div></div>
+            <div class="jerry-head">
+                <div class="jerry-ear left"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-ear right"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-chef-hat"><div class="jerry-chef-hat-top"></div><div class="jerry-chef-hat-band"></div></div>
+                <div class="jerry-eye left"><div class="jerry-pupil"><div class="jerry-pupil-shine"></div></div></div>
+                <div class="jerry-eye right"><div class="jerry-pupil"><div class="jerry-pupil-shine"></div></div></div>
+                <div class="jerry-nose"></div>
+                <div class="jerry-mouth"></div>
+                <div class="jerry-whisker l1"></div><div class="jerry-whisker l2"></div>
+                <div class="jerry-whisker r1"></div><div class="jerry-whisker r2"></div>
+            </div>
+            <div class="jerry-tail"></div>
+        `},
+        { id: 3, name: '👓 眼镜杰瑞', html: `
+            <div class="jerry-body"><div class="jerry-belly"></div></div>
+            <div class="jerry-head">
+                <div class="jerry-ear left"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-ear right"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-glasses">
+                    <div class="jerry-glasses-lens left"></div>
+                    <div class="jerry-glasses-lens right"></div>
+                    <div class="jerry-glasses-bridge"></div>
+                </div>
+                <div class="jerry-eye left"><div class="jerry-pupil"><div class="jerry-pupil-shine"></div></div></div>
+                <div class="jerry-eye right"><div class="jerry-pupil"><div class="jerry-pupil-shine"></div></div></div>
+                <div class="jerry-nose"></div>
+                <div class="jerry-mouth"></div>
+                <div class="jerry-whisker l1"></div><div class="jerry-whisker l2"></div>
+                <div class="jerry-whisker r1"></div><div class="jerry-whisker r2"></div>
+            </div>
+            <div class="jerry-tail"></div>
+        `},
+        { id: 4, name: '🤠 牛仔杰瑞', html: `
+            <div class="jerry-body"><div class="jerry-belly"></div></div>
+            <div class="jerry-head">
+                <div class="jerry-ear left"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-ear right"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-cowboy-hat">
+                    <div class="jerry-cowboy-crown"></div>
+                    <div class="jerry-cowboy-band"></div>
+                    <div class="jerry-cowboy-brim"></div>
+                </div>
+                <div class="jerry-eye left"><div class="jerry-pupil"><div class="jerry-pupil-shine"></div></div></div>
+                <div class="jerry-eye right"><div class="jerry-pupil"><div class="jerry-pupil-shine"></div></div></div>
+                <div class="jerry-nose"></div>
+                <div class="jerry-mouth"></div>
+                <div class="jerry-whisker l1"></div><div class="jerry-whisker l2"></div>
+                <div class="jerry-whisker r1"></div><div class="jerry-whisker r2"></div>
+            </div>
+            <div class="jerry-tail"></div>
+        `},
+        { id: 5, name: '👑 皇冠杰瑞', html: `
+            <div class="jerry-body"><div class="jerry-belly"></div></div>
+            <div class="jerry-head">
+                <div class="jerry-ear left"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-ear right"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-crown">
+                    <div class="jerry-crown-point"></div>
+                    <div class="jerry-crown-point"></div>
+                    <div class="jerry-crown-point"></div>
+                    <div class="jerry-crown-base"></div>
+                    <div class="jerry-crown-gem"></div>
+                </div>
+                <div class="jerry-eye left"><div class="jerry-pupil"><div class="jerry-pupil-shine"></div></div></div>
+                <div class="jerry-eye right"><div class="jerry-pupil"><div class="jerry-pupil-shine"></div></div></div>
+                <div class="jerry-nose"></div>
+                <div class="jerry-mouth"></div>
+                <div class="jerry-whisker l1"></div><div class="jerry-whisker l2"></div>
+                <div class="jerry-whisker r1"></div><div class="jerry-whisker r2"></div>
+            </div>
+            <div class="jerry-tail"></div>
+        `},
+        { id: 6, name: '😴 困倦杰瑞', html: `
+            <div class="jerry-body"><div class="jerry-belly"></div></div>
+            <div class="jerry-head">
+                <div class="jerry-ear left"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-ear right"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-z">Z</div><div class="jerry-z jerry-z2">z</div>
+                <div class="jerry-sleepy-eye left"><div class="jerry-sleepy-lid"></div></div>
+                <div class="jerry-sleepy-eye right"><div class="jerry-sleepy-lid"></div></div>
+                <div class="jerry-nose"></div>
+                <div class="jerry-mouth"></div>
+                <div class="jerry-whisker l1"></div><div class="jerry-whisker l2"></div>
+                <div class="jerry-whisker r1"></div><div class="jerry-whisker r2"></div>
+            </div>
+            <div class="jerry-tail"></div>
+        `},
+        { id: 7, name: '🎀 领结杰瑞', html: `
+            <div class="jerry-body"><div class="jerry-belly"></div></div>
+            <div class="jerry-head">
+                <div class="jerry-ear left"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-ear right"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-eye left"><div class="jerry-pupil"><div class="jerry-pupil-shine"></div></div></div>
+                <div class="jerry-eye right"><div class="jerry-pupil"><div class="jerry-pupil-shine"></div></div></div>
+                <div class="jerry-nose"></div>
+                <div class="jerry-mouth"></div>
+                <div class="jerry-whisker l1"></div><div class="jerry-whisker l2"></div>
+                <div class="jerry-whisker r1"></div><div class="jerry-whisker r2"></div>
+            </div>
+            <div class="jerry-tie"><div class="jerry-tie-top"></div><div class="jerry-tie-knot"></div><div class="jerry-tie-bottom"></div></div>
+            <div class="jerry-tail"></div>
+        `},
+        { id: 8, name: '🌙 睡帽杰瑞', html: `
+            <div class="jerry-body"><div class="jerry-belly"></div></div>
+            <div class="jerry-head">
+                <div class="jerry-ear left"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-ear right"><div class="jerry-ear-inner"></div></div>
+                <div class="jerry-nightcap">
+                    <div class="jerry-nightcap-cap"><div class="jerry-nightcap-stripe"></div></div>
+                    <div class="jerry-nightcap-pom"></div>
+                </div>
+                <div class="jerry-eye left"><div class="jerry-pupil"><div class="jerry-pupil-shine"></div></div></div>
+                <div class="jerry-eye right"><div class="jerry-pupil"><div class="jerry-pupil-shine"></div></div></div>
+                <div class="jerry-nose"></div>
+                <div class="jerry-mouth"></div>
+                <div class="jerry-whisker l1"></div><div class="jerry-whisker l2"></div>
+                <div class="jerry-whisker r1"></div><div class="jerry-whisker r2"></div>
+            </div>
+            <div class="jerry-tail"></div>
+        `}
+    ];
+
+    // ── 关卡选择界面 ──
+    function renderLevelSelect() {
+        levelSelect.innerHTML = '';
+        for (let i = 1; i <= 10; i++) {
+            const btn = document.createElement('div');
+            btn.className = 'level-btn';
+            const stars = levelStars[i] || 0;
+            const unlocked = i === 1 || levelStars[i - 1] >= 4;
+
+            if (!unlocked) btn.classList.add('locked');
+            if (i === getHighestUnlocked()) btn.classList.add('current');
+
+            const starsStr = stars > 0 ? '★'.repeat(stars) + '☆'.repeat(5 - stars) : '';
+            btn.innerHTML = `<span class="level-num">${unlocked ? i : '🔒'}</span>${starsStr ? `<span class="level-stars">${starsStr}</span>` : ''}`;
+
+            if (unlocked) {
+                btn.onclick = () => selectLevel(i);
+            }
+            levelSelect.appendChild(btn);
+        }
+    }
+
+    function getHighestUnlocked() {
+        let highest = 1;
+        for (let i = 1; i <= 10; i++) {
+            if (i === 1 || (levelStars[i - 1] && levelStars[i - 1] >= 4)) highest = i;
+        }
+        return highest;
+    }
+
+    function selectLevel(lvl) {
+        currentLevel = lvl;
+        levelSelect.classList.remove('show');
+        gameInfo.style.display = '';
+        gameContainer.style.display = '';
+        startBtn.style.display = '';
+        startBtn.textContent = `开始第 ${lvl} 关`;
+        instructions.textContent = `第 ${lvl} 关：${1 + lvl} 个洞 | 30秒内尽可能多地打中杰瑞！`;
+        levelDisplay.textContent = lvl;
+        initGame();
+    }
+
+    // ── 初始化游戏关卡 ──
+    function initGame() {
+        const holeCount = currentLevel + 1; // 第1关=2洞, 第2关=3洞...
+        const cols = holeCount <= 4 ? holeCount : holeCount <= 8 ? 4 : Math.ceil(Math.sqrt(holeCount));
+        const rows = Math.ceil(holeCount / cols);
+
+        gameContainer.innerHTML = '';
+        const holeW = Math.min(120, Math.floor((window.innerWidth - 80) / cols));
+        const holeH = Math.floor(holeW * 0.83);
+        gameContainer.style.gridTemplateColumns = `repeat(${cols}, ${holeW}px)`;
+        gameContainer.style.gridTemplateRows = `repeat(${rows}, ${holeH}px)`;
+        holes = [];
+
+        for (let i = 0; i < holeCount; i++) {
+            const hole = document.createElement('div');
+            hole.className = 'hole';
+            const style = jerryStyles[i % jerryStyles.length];
+            const jerry = document.createElement('div');
+            jerry.className = `jerry style-${style.id}`;
+            jerry.innerHTML = style.html;
+            jerry.dataset.index = i;
+            jerry.addEventListener('pointerdown', hitMole);
+            hole.appendChild(jerry);
+            gameContainer.appendChild(hole);
+            holes.push({ hole, jerry, isUp: false, styleId: style.id });
+        }
+    }
+
+    // ── 打击杰瑞 ──
+    function hitMole(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const jerry = e.currentTarget;
+        if (!jerry.classList.contains('up') || jerry.classList.contains('hit')) return;
+
+        jerry.classList.add('hit');
+        totalHits++;
+        combo++;
+        if (combo > maxCombo) maxCombo = combo;
+
+        // 分数计算：基础10分 + 连击加成
+        const baseScore = 10;
+        const comboBonus = Math.min(combo - 1, 10) * 2; // 最多+20
+        const pts = baseScore + comboBonus;
+        score += pts;
+        scoreDisplay.textContent = score;
+
+        // 更新连击显示
+        updateComboDisplay();
+
+        const rect = jerry.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 3;
+
+        // 每次打击：分数弹出 + 撒花粒子
+        showScorePopup(cx, cy, `+${pts}`);
+        showHitParticles(cx, cy);
+
+        // 连击特效
+        if (combo >= 3) {
+            showComboText(cx, cy - 30, combo);
+            document.body.classList.add('shake');
+            setTimeout(() => document.body.classList.remove('shake'), 300);
+        }
+        if (combo >= 5) {
+            // 超级撒花
+            showSuperParticles(cx, cy);
+        }
+        if (combo >= 10) {
+            // 闪白
+            const flash = document.createElement('div');
+            flash.className = 'flash-overlay';
+            document.body.appendChild(flash);
+            setTimeout(() => flash.remove(), 200);
+        }
+        if (combo >= 5) {
+            gameContainer.classList.add('rainbow-border');
+            setTimeout(() => gameContainer.classList.remove('rainbow-border'), 1500);
+        }
+
+        // 锤子打击动画
+        showHammerStrike(cx, cy);
+
+        setTimeout(() => {
+            jerry.classList.remove('up', 'hit');
+            const idx = holes.findIndex(h => h.jerry === jerry);
+            if (idx !== -1) holes[idx].isUp = false;
+        }, 300);
+    }
+
+    // ── 锤子打击效果 ──
+    function showHammerStrike(x, y) {
+        const el = document.createElement('div');
+        el.className = 'hammer-strike';
+        el.style.left = (x - 40) + 'px';
+        el.style.top = (y - 40) + 'px';
+        el.innerHTML = `<svg width="80" height="80" viewBox="0 0 80 80">
+            <rect x="30" y="2" width="20" height="40" rx="10" fill="#8B4513"/>
+            <ellipse cx="40" cy="55" rx="22" ry="18" fill="#FF69B4"/>
+            <ellipse cx="40" cy="52" rx="17" ry="14" fill="#FFB6C1"/>
+            <circle cx="35" cy="49" r="4" fill="white" opacity="0.5"/>
+            <text x="40" y="60" text-anchor="middle" font-size="12" fill="white" opacity="0.8">🐹</text>
+        </svg>`;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 300);
+    }
+
+    // ── 分数弹出 ──
+    function showScorePopup(x, y, text) {
+        const el = document.createElement('div');
+        el.className = 'score-popup';
+        el.textContent = text;
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 800);
+    }
+
+    // ── 连击文字 ──
+    function showComboText(x, y, count) {
+        const el = document.createElement('div');
+        el.className = 'combo-text';
+        if (count >= 10) { el.classList.add('legendary'); el.textContent = `🌟 ${count}连击 传奇！`; }
+        else if (count >= 7) { el.classList.add('amazing'); el.textContent = `⚡ ${count}连击 惊人！`; }
+        else if (count >= 5) { el.classList.add('great'); el.textContent = `🔥 ${count}连击 太棒！`; }
+        else { el.classList.add('normal'); el.textContent = `✨ ${count}连击！`; }
+        el.style.left = (x - 60) + 'px';
+        el.style.top = y + 'px';
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 1000);
+    }
+
+    // ── 打击撒花粒子 ──
+    function showHitParticles(x, y) {
+        const colors = ['#FF6B6B','#4ECDC4','#45B7D1','#FFA07A','#F7DC6F','#BB8FCE','#FF69B4','#FFD700'];
+        for (let i = 0; i < 12; i++) {
+            const p = document.createElement('div');
+            p.className = 'hit-particle' + (Math.random() > 0.6 ? ' star' : '');
+            const size = Math.random() * 8 + 4;
+            const angle = (Math.PI * 2 / 12) * i + Math.random() * 0.5;
+            const dist = Math.random() * 60 + 30;
+            p.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px;background:${colors[i%colors.length]};--tx:${Math.cos(angle)*dist}px;--ty:${Math.sin(angle)*dist}px;--rot:${Math.random()*720-360}deg;`;
+            document.body.appendChild(p);
+            setTimeout(() => p.remove(), 600);
+        }
+    }
+
+    // ── 超级撒花（连击≥5） ──
+    function showSuperParticles(x, y) {
+        const colors = ['#FF0000','#FF7F00','#FFFF00','#00FF00','#00BFFF','#8B00FF','#FF1493','#FFD700'];
+        for (let i = 0; i < 25; i++) {
+            const p = document.createElement('div');
+            p.className = 'hit-particle';
+            const size = Math.random() * 10 + 5;
+            const angle = Math.random() * Math.PI * 2;
+            const dist = Math.random() * 120 + 50;
+            p.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px;background:${colors[i%colors.length]};--tx:${Math.cos(angle)*dist}px;--ty:${Math.sin(angle)*dist - 40}px;--rot:${Math.random()*1080-540}deg;`;
+            document.body.appendChild(p);
+            setTimeout(() => p.remove(), 600);
+        }
+    }
+
+    // ── 连击显示更新 ──
+    function updateComboDisplay() {
+        if (combo >= 2) {
+            comboDisplay.textContent = `${combo}连击`;
+            comboDisplay.classList.add('fire');
+            setTimeout(() => comboDisplay.classList.remove('fire'), 400);
+        } else {
+            comboDisplay.textContent = combo >= 1 ? '1' : '0';
+        }
+    }
+
+    // ── 杰瑞冒出 ──
+    function popMole() {
+        const available = holes.filter(h => !h.isUp);
+        if (available.length === 0) return;
+        const h = available[Math.floor(Math.random() * available.length)];
+        h.isUp = true;
+        h.jerry.classList.add('up');
+        totalPopups++;
+
+        const showTime = Math.max(500, 1800 - currentLevel * 80);
+        setTimeout(() => {
+            if (h.isUp && !h.jerry.classList.contains('hit')) {
+                h.jerry.classList.remove('up');
+                h.isUp = false;
+                // 未击中则重置连击
+                combo = 0;
+                updateComboDisplay();
+            }
+        }, showTime);
+    }
+
+    // ── 开始游戏 ──
+    function startGame() {
+        if (isPlaying) return;
+        isPlaying = true;
+        score = 0; timeLeft = 30; totalPopups = 0; totalHits = 0; combo = 0; maxCombo = 0;
+        scoreDisplay.textContent = '0';
+        timerDisplay.textContent = '0:30';
+        comboDisplay.textContent = '0';
+        timerDisplay.classList.remove('timer-warning');
+        startBtn.style.display = 'none';
+        initGame();
+
+        gameInterval = setInterval(() => {
+            timeLeft--;
+            const m = Math.floor(timeLeft / 60);
+            const s = timeLeft % 60;
+            timerDisplay.textContent = `${m}:${s.toString().padStart(2, '0')}`;
+            if (timeLeft <= 5) timerDisplay.classList.add('timer-warning');
+            if (timeLeft <= 0) endGame();
+        }, 1000);
+
+        const speed = Math.max(400, 1200 - currentLevel * 60);
+        moleInterval = setInterval(popMole, speed);
+    }
+
+    // ── 结束游戏 ──
+    function endGame() {
+        isPlaying = false;
+        clearInterval(gameInterval);
+        clearInterval(moleInterval);
+        holes.forEach(h => { h.jerry.classList.remove('up', 'hit'); h.isUp = false; });
+        showResults();
+    }
+
+    // ── 计算星级 ──
+    function calcStars() {
+        if (totalPopups === 0) return 0;
+        const rate = (totalHits / totalPopups) * 100;
+        if (rate > 80) return 5;
+        if (rate >= 60) return 4;
+        if (rate >= 40) return 3;
+        if (rate >= 20) return 2;
+        return 1;
+    }
+
+    // ── 全屏撒花 ──
+    function createConfetti() {
+        const colors = ['#FF6B6B','#4ECDC4','#45B7D1','#FFA07A','#98D8C8','#F7DC6F','#BB8FCE','#85C1E9','#FF69B4','#FFD700'];
+        for (let i = 0; i < 120; i++) {
+            setTimeout(() => {
+                const c = document.createElement('div');
+                c.className = 'confetti';
+                const color = colors[Math.floor(Math.random() * colors.length)];
+                const size = Math.random() * 10 + 5;
+                const dur = Math.random() * 3 + 2;
+                const rot = Math.random() * 1080 - 540;
+                c.style.cssText = `left:${Math.random()*100}vw;width:${size}px;height:${size}px;background:${color};--fall-dur:${dur}s;--fall-delay:${Math.random()*0.5}s;--rot:${rot}deg;border-radius:${Math.random()>0.5?'50%':'2px'};`;
+                document.body.appendChild(c);
+                setTimeout(() => c.remove(), (dur + 0.5) * 1000);
+            }, i * 15);
+        }
+    }
+
+    // ── 显示结果 ──
+    function showResults() {
+        const stars = calcStars();
+        const hitRate = totalPopups > 0 ? ((totalHits / totalPopups) * 100).toFixed(1) : 0;
+        const canAdvance = stars >= 4 && currentLevel < 10;
+        const isLastLevel = currentLevel >= 10;
+
+        finalScoreDisplay.textContent = `得分: ${score}`;
+        statsInfo.textContent = `命中率: ${hitRate}% (${totalHits}/${totalPopups}) | 最大连击: ${maxCombo}`;
+
+        if (isLastLevel && stars >= 4) {
+            modalTitle.textContent = '🎉 恭喜通关！';
+            resultMsg.textContent = '汤姆终于抓到了杰瑞！全部10关完成！';
+            createConfetti();
+        } else if (canAdvance) {
+            modalTitle.textContent = '太棒了！';
+            resultMsg.textContent = `可以进入第 ${currentLevel + 1} 关！`;
+            createConfetti();
+        } else {
+            modalTitle.textContent = stars < 4 ? '还需努力！' : '游戏结束';
+            resultMsg.textContent = stars < 4 ? `需要4颗星才能进入下一关（当前${stars}星），再试一次！` : '杰瑞又跑掉了！';
+        }
+
+        // 保存进度
+        if (stars > (levelStars[currentLevel] || 0)) {
+            levelStars[currentLevel] = stars;
+            try { localStorage.setItem('tomjerry_progress', JSON.stringify(levelStars)); } catch(e) {}
+        }
+
+        // 星级动画
+        starsContainer.innerHTML = '';
+        for (let i = 1; i <= 5; i++) {
+            const s = document.createElement('span');
+            s.className = 'star' + (i <= stars ? ' active' : '');
+            s.textContent = '★';
+            s.style.animationDelay = (i * 0.15) + 's';
+            starsContainer.appendChild(s);
+        }
+
+        // 按钮
+        modalButtons.innerHTML = '';
+        if (canAdvance) {
+            const nextBtn = document.createElement('button');
+            nextBtn.className = 'modal-btn btn-next';
+            nextBtn.textContent = `进入第 ${currentLevel + 1} 关`;
+            nextBtn.onclick = () => {
+                modal.style.display = 'none';
+                selectLevel(currentLevel + 1);
+                startGame();
+            };
+            modalButtons.appendChild(nextBtn);
+        }
+        const retryBtn = document.createElement('button');
+        retryBtn.className = 'modal-btn btn-retry';
+        retryBtn.textContent = '重玩本关';
+        retryBtn.onclick = () => { modal.style.display = 'none'; startGame(); };
+        modalButtons.appendChild(retryBtn);
+
+        const homeBtn = document.createElement('button');
+        homeBtn.className = 'modal-btn btn-home';
+        homeBtn.textContent = '返回选关';
+        homeBtn.onclick = () => {
+            modal.style.display = 'none';
+            gameContainer.style.display = 'none';
+            gameInfo.style.display = 'none';
+            startBtn.style.display = 'none';
+            levelSelect.classList.add('show');
+            renderLevelSelect();
+        };
+        modalButtons.appendChild(homeBtn);
+
+        modal.style.display = 'flex';
+    }
+
+    // ── 事件绑定 ──
+    startBtn.addEventListener('click', startGame);
+
+    // ── 窗口resize ──
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => { if (!isPlaying) initGame(); }, 250);
+    });
+
+    // ── 初始化 ──
+    renderLevelSelect();
+    </script>
+</body>
+</html>
